@@ -1,0 +1,109 @@
+plugins {
+    id 'java'
+    id 'war'
+    id 'org.springframework.boot' version '3.4.10-SNAPSHOT'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'edu.sm'
+version = '0.0.1-SNAPSHOT'
+description = 'BlockCoding'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url 'https://repo.spring.io/snapshot' }
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    compileOnly 'org.projectlombok:lombok'
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    annotationProcessor 'org.projectlombok:lombok'
+    providedRuntime 'org.springframework.boot:spring-boot-starter-tomcat'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    
+    // JSP 지원
+    implementation 'org.apache.tomcat.embed:tomcat-embed-jasper'
+    implementation 'jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:3.0.0'
+    implementation 'org.glassfish.web:jakarta.servlet.jsp.jstl:3.0.1'
+
+    // 암호화
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    implementation 'org.bgee.log4jdbc-log4j2:log4jdbc-log4j2-jdbc4.1:1.16'
+    implementation 'org.springframework.security:spring-security-crypto'
+    
+    // Bean Validation
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    //SQL
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Frontend build tasks
+def frontendDir = "$projectDir/code"
+
+//task pnpmInstall(type: Exec) {
+//    workingDir frontendDir
+//    commandLine 'pnpm', 'install'
+//    inputs.files(fileTree(frontendDir) { include 'package.json', 'pnpm-lock.yaml' })
+//    outputs.dir "$frontendDir/node_modules"
+//}
+//
+//task buildFrontend(type: Exec, dependsOn: 'pnpmInstall') {
+//    workingDir frontend Dir
+//    commandLine 'pnpm', 'build'
+//    inputs.files(fileTree(frontendDir) { exclude 'node_modules', 'out' })
+//    outputs.dir "$frontendDir/out"
+//}
+ext {
+    pnpmCommand = org.gradle.internal.os.OperatingSystem.current().isWindows() ?
+            "C:/Program Files/nodejs/pnpm.cmd" : // 윈도우일 때
+            "pnpm"                              // 맥/리눅스일 때
+}
+
+task pnpmInstall(type: Exec) {
+    workingDir frontendDir
+    commandLine pnpmCommand, 'install'
+    inputs.files(fileTree(frontendDir) { include 'package.json', 'pnpm-lock.yaml' })
+    outputs.dir "$frontendDir/node_modules"
+}
+
+task buildFrontend(type: Exec, dependsOn: 'pnpmInstall') {
+    workingDir frontendDir
+    commandLine pnpmCommand, 'build'
+    inputs.files(fileTree(frontendDir) { exclude 'node_modules', 'out' })
+    outputs.dir "$frontendDir/out"
+}
+
+
+task copyFrontend(type: Copy, dependsOn: 'buildFrontend') {
+    from "$frontendDir/out"
+    into "$projectDir/src/main/resources/static"
+}
+
+tasks.named('processResources') {
+    dependsOn 'copyFrontend'
+}
